@@ -1,0 +1,6 @@
+{
+  "name": "Sieve Quant Terminal",
+  "description": "High-Frequency Multi-Index Volatility Sieve Trading System. Processes micro-tick digits using statistical starvation protocols.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
