@@ -9,6 +9,7 @@ import com.example.data.TradeRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 data class SievePrediction(
     val timestamp: Long,
@@ -68,6 +69,13 @@ class SieveViewModel(application: Application) : AndroidViewModel(application) {
     fun updateWalletTargetProfit(value: String) {
         walletTargetProfit.value = value
         prefs.edit().putString("wallet_target_profit", value).apply()
+    }
+
+    val entryTriggerDropX = MutableStateFlow(prefs.getFloat("entry_trigger_drop_x", 3.0f))
+
+    fun updateEntryTriggerDropX(value: Float) {
+        entryTriggerDropX.value = value
+        prefs.edit().putFloat("entry_trigger_drop_x", value).apply()
     }
 
     fun completeSetup(name: String, goal: String, token: String) {
@@ -255,20 +263,69 @@ class SieveViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val previousMacroDecayState = mutableMapOf<String, Boolean>()
+
+    private fun autoSelectBestMarket() {
+        val currentMap = client.metricsMap.value
+        var bestIndex: String? = null
+        var bestScore = -1.0
+        
+        for (symbol in client.monitorIndices) {
+            val metrics = currentMap[symbol] ?: continue
+            var score = 0.0
+            
+            // If we have an active signal recommendation, prioritize heavily!
+            if (metrics.recommendation != null) {
+                score += 1000.0
+            }
+            
+            // Include tension score
+            score += metrics.accumulationTensionScore
+            
+            // Polarization of parity (higher divergence is clearer signal)
+            val polarization = abs(metrics.evenPercentage - 50.0)
+            score += polarization
+            
+            if (score > bestScore) {
+                bestScore = score
+                bestIndex = symbol
+            }
+        }
+        
+        if (bestIndex != null && bestIndex != focusedIndex.value) {
+            updateFocusedIndex(bestIndex)
+        }
+    }
+
+    private fun triggerVibration() {
+        try {
+            val vibrator = getApplication<Application>().getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            if (vibrator != null) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    vibrator.vibrate(android.os.VibrationEffect.createOneShot(500L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                } else {
+                    @Suppress("DEPRECATION")
+                    vibrator.vibrate(500L)
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     // --- Dual-Layered Precision Signal & Gate Monitoring Evaluator ---
 
     private fun evaluateSignalsAndTimingGates(tick: TickData) {
-        val indexId = tick.quote // wait, the tick contains its identifier? No, tick symbol is what we need.
-        // Let's check how we passed the tick. Tick symbol is the indexId! Let's examine SieveMetrics.
-        val metrics = client.metricsMap.value[focusedIndex.value] ?: return
-        
-        // Ensure we are working with the correct active stream
+        // Run parallel auto scanning to choose the best market before performing any evaluation
+        autoSelectBestMarket()
+
         val targetIndex = focusedIndex.value
         val list = client.metricsMap.value[targetIndex] ?: return
 
         // 1. Layer 1 Checker: Macro Volume Volumetric Decay
         val prevMetrics = previousMetricsMap[targetIndex]
         var macroPassed = false
+        val threshold = entryTriggerDropX.value.toDouble()
         if (prevMetrics != null) {
             val wasEven = prevMetrics.isEvenDominant
             val isEven = list.isEvenDominant
@@ -276,10 +333,10 @@ class SieveViewModel(application: Application) : AndroidViewModel(application) {
             if (wasEven && isEven) {
                 // Volumetric decay check: dominant parity percentage drop
                 val delta = prevMetrics.evenPercentage - list.evenPercentage
-                if (delta >= 3.0) macroPassed = true
+                if (delta >= threshold) macroPassed = true
             } else if (!wasEven && !isEven) {
                 val delta = prevMetrics.oddPercentage - list.oddPercentage
-                if (delta >= 3.0) macroPassed = true
+                if (delta >= threshold) macroPassed = true
             } else {
                 // Dominant parity rotated entirely -> structural decay occurred
                 macroPassed = true
@@ -290,28 +347,19 @@ class SieveViewModel(application: Application) : AndroidViewModel(application) {
         }
         macroDecayTriggered.value = macroPassed
 
+        // Vibration alert on new entry trigger
+        val previouslyPassed = previousMacroDecayState[targetIndex] ?: false
+        if (macroPassed && !previouslyPassed) {
+            triggerVibration()
+        }
+        previousMacroDecayState[targetIndex] = macroPassed
+
         // 2. Layer 2 Checker: Micro-Tick Absence Freeze
         // Dominant digits must not appear in the last 4 ticks
         val dbList = list.isEvenDominant
         val prefixDigits = if (dbList) listOf(0, 2, 4, 6, 8) else listOf(1, 3, 5, 7, 9)
         
-        // We look at the actual lookback list. Since client handles 50 ticks, we can fetch
-        // the last 4 characters from the history.
-        var microPassed = true
-        val totalList = client.metricsMap.value[targetIndex]
-        // Let's pull the last 4 ticks from queue
-        // We can check if any of the last 4 ticks match the prefix list of dominant digits.
-        // Wait, for safety, let's estimate the tail of the stream.
-        // If we don't have enough ticks we defaults to true
-        // Let's implement this accurately.
-        // In DerivClient, tickHistory[targetIndex] contains our sliding queue.
-        // Let's use it for the absolute accurate freeze audit:
-        val queue = previousMetricsMap[targetIndex] // We can access it thread-safely
-        // Let's check from our client
-        // We'll write the logic based on the actual history queue inside the database or websocket client.
-        // We can add a helper in DerivClient, or retrieve it.
-        // Let's implement is as standard:
-        microPassed = checkMicroTickAbsence(targetIndex, prefixDigits)
+        var microPassed = checkMicroTickAbsence(targetIndex, prefixDigits)
         microFreezeTriggered.value = microPassed
 
         // 3. Layer 3 Checker: Latency Check

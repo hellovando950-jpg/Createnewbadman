@@ -56,11 +56,11 @@ import java.util.*
 import kotlin.math.abs
 
 enum class SieveTab(val title: String) {
-    RADAR_LIST("RADAR LIST"),
+    QUADRANT("QUADRANT"),
     PREDICTIONS("PREDICTIONS"),
-    RADAR_SIGNALS("RADAR SIGNALS"),
-    TUNING_KEYS("TUNING KEYS"),
-    WALLET("WALLET OPTIONS")
+    SIGNALS("SIGNALS"),
+    WALLET("WALLET"),
+    SETTINGS("SETTINGS")
 }
 
 class MainActivity : ComponentActivity() {
@@ -140,7 +140,7 @@ fun SieveTerminalScreen(
         return
     }
 
-    var activeTab by rememberSaveable { mutableStateOf(SieveTab.RADAR_LIST) }
+    var activeTab by rememberSaveable { mutableStateOf(SieveTab.QUADRANT) }
 
     Scaffold(
         bottomBar = {
@@ -155,10 +155,10 @@ fun SieveTerminalScreen(
                 SieveTab.values().forEach { tab ->
                     val selected = activeTab == tab
                     val tabIcon = when (tab) {
-                        SieveTab.RADAR_LIST -> Icons.Filled.List
+                        SieveTab.QUADRANT -> Icons.Filled.List
                         SieveTab.PREDICTIONS -> Icons.Filled.Home
-                        SieveTab.RADAR_SIGNALS -> Icons.Filled.Star
-                        SieveTab.TUNING_KEYS -> Icons.Filled.Settings
+                        SieveTab.SIGNALS -> Icons.Filled.Star
+                        SieveTab.SETTINGS -> Icons.Filled.Settings
                         SieveTab.WALLET -> Icons.Filled.AccountCircle
                     }
 
@@ -201,10 +201,10 @@ fun SieveTerminalScreen(
                 .padding(innerPadding)
         ) {
             when (activeTab) {
-                SieveTab.RADAR_LIST -> RadarListScreen(viewModel, themeColor, themeSecondary)
+                SieveTab.QUADRANT -> RadarListScreen(viewModel, themeColor, themeSecondary)
                 SieveTab.PREDICTIONS -> PredictionsScreen(viewModel, themeColor, themeSecondary)
-                SieveTab.RADAR_SIGNALS -> RadarSignalsScreen(viewModel, themeColor, themeSecondary)
-                SieveTab.TUNING_KEYS -> TuningKeysScreen(viewModel, themeColor, themeSecondary)
+                SieveTab.SIGNALS -> RadarSignalsScreen(viewModel, themeColor, themeSecondary)
+                SieveTab.SETTINGS -> TuningKeysScreen(viewModel, themeColor, themeSecondary)
                 SieveTab.WALLET -> WalletOptionsScreen(viewModel, themeColor, themeSecondary)
             }
         }
@@ -272,7 +272,7 @@ fun TerminalHeader(
 }
 
 // ==========================================
-// SCREEN 1: RADAR LIST SCREEN
+// SCREEN 1: RADAR LIST SCREEN (PURE QUADRANT SCREEN)
 // ==========================================
 @Composable
 fun RadarListScreen(
@@ -285,17 +285,7 @@ fun RadarListScreen(
     val metricsMap by viewModel.client.metricsMap.collectAsStateWithLifecycle()
     val liveRtt by viewModel.client.liveRtt.collectAsStateWithLifecycle()
 
-    val walletCash by viewModel.client.balance.collectAsStateWithLifecycle()
-    val isAuth by viewModel.client.isAuthorized.collectAsStateWithLifecycle()
-    val userEmail by viewModel.client.userEmail.collectAsStateWithLifecycle()
-    val isPaperMode by viewModel.paperModeEnabled.collectAsStateWithLifecycle()
-    val isAutoExecute by viewModel.autoExecuteEnabled.collectAsStateWithLifecycle()
-
-    val appId by viewModel.appIdText.collectAsStateWithLifecycle()
-    val apiToken by viewModel.apiTokenText.collectAsStateWithLifecycle()
-    val balanceHistory by viewModel.balanceHistory.collectAsStateWithLifecycle()
-
-    var activeMetrics = metricsMap[focused]
+    val activeMetrics = metricsMap[focused]
 
     Column(
         modifier = Modifier
@@ -310,12 +300,6 @@ fun RadarListScreen(
             subtitle = "CROSS-MARKET DISPATCH & PARALLEL SCANNER",
             liveRtt = liveRtt,
             themeColor = themeColor
-        )
-
-        SieveSessionEquityCurve(
-            history = balanceHistory,
-            themeColor = themeColor,
-            themeSecondary = themeSecondary
         )
 
         // Parallel Scanner Title
@@ -541,8 +525,8 @@ fun RadarListScreen(
                             contentDescription = "Radar Vector Vector Pointer",
                             tint = themeColor,
                             modifier = Modifier
-                                .size(20.dp)
-                                .rotate(arrowDegrees - 90f)
+                                                .size(20.dp)
+                                                .rotate(arrowDegrees - 90f)
                         )
                     }
                 }
@@ -596,257 +580,6 @@ fun RadarListScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. System dispatch router switches
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = SlateTerminal),
-            border = BorderStroke(1.dp, Color(0xFF1E2638))
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "ALGORITHMIC SYSTEM ROUTERS & STATUS GATEWAY",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = themeColor
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "REAL BROKER EXECUTION INSTANCE",
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = BrightWhite
-                        )
-                        Text(
-                            text = if (isPaperMode) "LOCAL SANDBOX SAFE MOD" else "LIVE TRANSACTIONS ACTIVE",
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (isPaperMode) themeSecondary else AmberWariness
-                        )
-                    }
-                    Switch(
-                        checked = !isPaperMode,
-                        onCheckedChange = { viewModel.paperModeEnabled.value = !it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = themeColor,
-                            checkedTrackColor = themeColor.copy(alpha = 0.4f),
-                            uncheckedThumbColor = DarkMuted,
-                            uncheckedTrackColor = Color(0xFF1E2638)
-                        ),
-                        modifier = Modifier.testTag("paper_mode_switch")
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "AUTOMATED DISPATCH INTEGRATION",
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = BrightWhite
-                        )
-                        Text(
-                            text = if (isAutoExecute) "PRECISION TRIGGERS ACTIVE" else "MANUAL DISPATCH CHANNELS ONLY",
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (isAutoExecute) CyberGreen else DarkMuted
-                        )
-                    }
-                    Switch(
-                        checked = isAutoExecute,
-                        onCheckedChange = { viewModel.autoExecuteEnabled.value = it },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = themeColor,
-                            checkedTrackColor = themeColor.copy(alpha = 0.4f),
-                            uncheckedThumbColor = DarkMuted,
-                            uncheckedTrackColor = Color(0xFF1E2638)
-                        ),
-                        modifier = Modifier.testTag("auto_execute_switch")
-                    )
-                }
-
-                HorizontalDivider(color = Color(0xFF1E2638))
-
-                // Wallet Status details
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = if (isPaperMode) "VIRTUAL SANDBOX BALANCE" else "LIVE INTEGRATED WALLET",
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            color = DarkMuted
-                        )
-                        Text(
-                            text = String.format("$%,.2f %s", walletCash, if (isPaperMode) "USD" else "USD"),
-                            fontSize = 18.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = FontWeight.Black,
-                            color = if (isPaperMode) themeSecondary else themeColor
-                        )
-                    }
-                    
-                    if (isAuth) {
-                        Box(
-                            modifier = Modifier
-                                .background(themeColor.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-                                .border(BorderStroke(0.5.dp, themeColor), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "AUTH GRANTED",
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = themeColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .background(Color(0x22FF5252), RoundedCornerShape(4.dp))
-                                .border(BorderStroke(0.5.dp, Color(0xFFFF5252)), RoundedCornerShape(4.dp))
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "STANDBY NO CREDENTIALS",
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = Color(0xFFFF5252),
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Broker config credentials inputs
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = SlateTerminal),
-            border = BorderStroke(1.dp, Color(0xFF1E2638))
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = "REAL BROKER API ENDPOINT CONFIGURATION",
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    color = themeColor
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = appId,
-                        onValueChange = { viewModel.appIdText.value = it },
-                        label = { Text("App ID", fontSize = 10.sp, color = DarkMuted) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("app_id_field"),
-                        textStyle = LocalTextStyle.current.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = BrightWhite),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = themeColor,
-                            unfocusedBorderColor = Color(0xFF1E2638)
-                        )
-                    )
-
-                    Button(
-                        onClick = { viewModel.applyWebSocketConfig() },
-                        colors = ButtonDefaults.buttonColors(containerColor = themeColor),
-                        modifier = Modifier
-                            .align(Alignment.CenterVertically)
-                            .height(52.dp)
-                            .testTag("apply_connection_btn"),
-                        shape = RoundedCornerShape(4.dp)
-                    ) {
-                        Text("APPLY", fontSize = 11.sp, fontFamily = FontFamily.Monospace, color = ObsidianVoid, fontWeight = FontWeight.Bold)
-                    }
-                }
-
-                OutlinedTextField(
-                    value = apiToken,
-                    onValueChange = { viewModel.apiTokenText.value = it },
-                    label = { Text("Authorize Token", fontSize = 10.sp, color = DarkMuted) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("token_field"),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = BrightWhite),
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = themeColor,
-                        unfocusedBorderColor = Color(0xFF1E2638)
-                    )
-                )
-
-                Button(
-                    onClick = { viewModel.authorizeToken() },
-                    colors = ButtonDefaults.buttonColors(containerColor = themeSecondary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("auth_btn"),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = "AUTHORIZE API ENDPOINT CONNECTIONS",
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = ObsidianVoid,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                if (isAuth) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0x1B00E676), RoundedCornerShape(4.dp))
-                            .padding(8.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Filled.AccountCircle, contentDescription = "Active integration profile", tint = CyberGreen, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "AUTH LEVEL GRANTED: $userEmail",
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = CyberGreen,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
@@ -2718,6 +2451,164 @@ fun WalletOptionsScreen(
                             fontWeight = FontWeight.Bold,
                             color = if (!demoMode) ObsidianVoid else DarkMuted
                         )
+                    }
+                }
+            }
+        }
+
+        // Part C: REAL-TIME EXOSURES, BALANCE & SESSION TARGET MASTER ENGINE
+        val tradeHistory by viewModel.tradeHistory.collectAsStateWithLifecycle()
+        val openPositions = tradeHistory.filter { it.result == "PENDING" }
+        val sessionProfit = tradeHistory.filter { it.result != "PENDING" }.sumOf { it.endingPrice }
+        val targetAmount = targetProfit.toDoubleOrNull() ?: 20.0
+        val progress = if (targetAmount > 0.0) (sessionProfit / targetAmount).coerceIn(0.0, 1.0) else 0.0
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = SlateTerminal),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFF1E2638)),
+            modifier = Modifier.fillMaxWidth().testTag("real_time_exposure_panel")
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "REAL-TIME EXPOSURES & SESSION PROSPECTS",
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = themeColor
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("REAL-TIME WALLET BALANCE", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = DarkMuted)
+                        Text(
+                            text = String.format("%.2f %s", balance, currency),
+                            fontSize = 18.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = themeColor
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("SESSION PROFIT / LOSS", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = DarkMuted)
+                        Text(
+                            text = String.format("%s$%.2f USD", if (sessionProfit >= 0.0) "+" else "", sessionProfit),
+                            fontSize = 18.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = if (sessionProfit >= 0.0) CyberGreen else AlertRed
+                        )
+                    }
+                }
+
+                // Profit Session Target Meter
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "TARGET CEILING REACHED:",
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = DarkMuted
+                        )
+                        Text(
+                            text = String.format("%.1f%% ($%.2f / $%.2f)", progress * 100.0, sessionProfit, targetAmount),
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = themeSecondary
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = progress.toFloat(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = themeSecondary,
+                        trackColor = Color(0xFF1E2638)
+                    )
+                }
+
+                HorizontalDivider(color = Color(0xFF1E2638))
+
+                // OPEN POSITIONS MODULE
+                Text(
+                    text = "ACTIVE OPEN RISK EXPOSURES (${openPositions.size})",
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = BrightWhite
+                )
+
+                if (openPositions.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF10141F), RoundedCornerShape(4.dp))
+                            .border(BorderStroke(1.dp, Color(0xFF151D2A)), RoundedCornerShape(4.dp))
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "NO ACTIVE EXPOSURES OR OPEN CONTRACTS RUNNING.",
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = DarkMuted
+                        )
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        openPositions.forEach { op ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0xFF10141F), RoundedCornerShape(4.dp))
+                                    .border(BorderStroke(1.dp, Color(0xFF1e2638)), RoundedCornerShape(4.dp))
+                                    .padding(8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "${op.indexId} | TYPE: ${op.contractType}",
+                                        fontSize = 10.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BrightWhite
+                                    )
+                                    Text(
+                                        text = "LIMIT BARRIER: ${op.barrier}",
+                                        fontSize = 8.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = DarkMuted
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .background(themeSecondary.copy(alpha = 0.15f), RoundedCornerShape(2.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = "STAKE: $stake USD",
+                                        fontSize = 8.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = themeSecondary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
